@@ -4,7 +4,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "BriefReady — Turn Vague Project Requests into Clear Briefs",
   description:
-    "Analyse vague client messages to separate confirmed requirements, unclear wording, and missing decisions into editable briefs, deliverables, and client questions.",
+    "Identify what is confirmed, unclear, and missing in client project requests before development begins.",
 };
 
 export default function RootLayout({
@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col bg-slate-50 text-slate-900">
+      <body className="min-h-full flex flex-col bg-[#111214] text-zinc-100 selection:bg-[#6545F5]/30 selection:text-white">
         {children}
       </body>
     </html>

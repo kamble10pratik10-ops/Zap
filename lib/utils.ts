@@ -172,16 +172,22 @@ export function sanitizeAndVerifyAnalysis(
     status: "missing" as const,
   }));
 
-  const vagueTerms = raw.vagueTerms.map((item) => {
-    const check = verifyEvidenceQuotation(originalText, item.context);
-    return {
-      term: item.term.trim(),
-      context: check.verified ? check.evidence : item.context.trim(),
-      explanation: item.explanation.trim(),
-      clarification: item.clarification.trim(),
-      contextVerified: check.verified,
-    };
-  });
+  const vagueTerms = raw.vagueTerms
+    .map((item) => {
+      const termCheck = verifyEvidenceQuotation(originalText, item.term);
+      if (!termCheck.verified) {
+        return null;
+      }
+      const contextCheck = verifyEvidenceQuotation(originalText, item.context);
+      return {
+        term: termCheck.evidence,
+        context: contextCheck.verified ? contextCheck.evidence : termCheck.evidence,
+        explanation: item.explanation.trim(),
+        clarification: item.clarification.trim(),
+        contextVerified: contextCheck.verified,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const deliverables = raw.deliverables.map((item) => {
     const check = verifyEvidenceQuotation(originalText, item.source);
@@ -199,8 +205,21 @@ export function sanitizeAndVerifyAnalysis(
     reason: item.reason.trim(),
   }));
 
+  const seenQuestions = new Set<string>();
   const clientQuestions: ClientQuestion[] = [...raw.clientQuestions]
     .sort((a, b) => PRIORITY_ORDER[a.priority] - PRIORITY_ORDER[b.priority])
+    .filter((q) => {
+      const normalized = q.question
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, " ")
+        .trim();
+      if (!normalized || seenQuestions.has(normalized)) {
+        return false;
+      }
+      seenQuestions.add(normalized);
+      return true;
+    })
     .map((q, index) => ({
       id: `question-${index + 1}`,
       question: q.question.trim(),
@@ -266,6 +285,7 @@ export interface EditableChecklistItem {
   text: string;
   checked: boolean;
   source?: string;
+  isCustom?: boolean;
 }
 
 export function formatChecklistAsText(

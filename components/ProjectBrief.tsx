@@ -32,29 +32,30 @@ export function ProjectBrief({
 
   return (
     <section
+      id="section-project-brief"
       aria-labelledby="project-brief-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6"
+      className="scroll-mt-24 rounded-2xl border border-white/[0.08] bg-[#191A1E] p-5 sm:p-6"
     >
-      <div className="flex flex-col gap-3 border-b border-slate-200 pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-start gap-2.5">
-          <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600">
+      <div className="flex flex-col gap-3 border-b border-white/[0.08] pb-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#6545F5]/35 bg-[#6545F5]/15 text-[#B8AAFF]">
             <FileText className="h-5 w-5" aria-hidden="true" />
           </span>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <h3
                 id="project-brief-heading"
-                className="text-lg font-bold text-slate-900"
+                className="text-lg font-semibold text-white sm:text-xl"
               >
                 Generated Project Brief
               </h3>
               {isEdited && (
-                <span className="rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <span className="rounded-full border border-[#6545F5]/35 bg-[#6545F5]/15 px-2.5 py-0.5 text-xs font-medium text-[#C8BCFF]">
                   Edited
                 </span>
               )}
             </div>
-            <p className="text-xs text-slate-600">
+            <p className="mt-0.5 text-[13px] text-zinc-400 sm:text-[14px]">
               Built strictly from confirmed facts. Click any section below to
               edit before copying.
             </p>
@@ -66,7 +67,7 @@ export function ProjectBrief({
             <button
               type="button"
               onClick={handleReset}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#141518] px-3 py-2 text-[13px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-[#23242A] hover:text-white"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               <span>Reset</span>
@@ -89,11 +90,11 @@ export function ProjectBrief({
           return (
             <div
               key={key}
-              className="rounded-xl border border-slate-200 bg-slate-50/60 p-3.5 transition-colors focus-within:border-indigo-400 focus-within:bg-white focus-within:ring-2 focus-within:ring-indigo-100"
+              className="rounded-xl border border-white/[0.08] bg-[#1C1D21] p-4 transition-colors focus-within:border-[#6545F5] focus-within:ring-2 focus-within:ring-[#6545F5]/20"
             >
               <label
                 htmlFor={inputId}
-                className="block text-xs font-bold uppercase tracking-wider text-slate-700"
+                className="block text-[13px] font-semibold text-zinc-200"
               >
                 {number}. {label}
               </label>
@@ -102,7 +103,7 @@ export function ProjectBrief({
                 rows={rows}
                 value={brief[key]}
                 onChange={(e) => handleSectionChange(key, e.target.value)}
-                className="mt-2 w-full resize-y rounded-lg border border-transparent bg-transparent p-1.5 text-sm leading-relaxed text-slate-800 focus:border-slate-200 focus:bg-white focus:outline-none"
+                className="mt-2 w-full resize-y rounded-lg border border-white/[0.06] bg-[#141518] p-2.5 text-[14px] leading-relaxed text-zinc-200 focus:border-[#6545F5]/60 focus:outline-none"
               />
             </div>
           );

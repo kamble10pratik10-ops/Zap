@@ -20,15 +20,15 @@ const SAMPLE_REQUESTS: Array<{ label: string; text: string }> = [
     text: "Build a modern website for my business as soon as possible. I need it to look professional and attract more customers.",
   },
   {
-    label: "5-Page Portfolio",
-    text: "Create a 5-page portfolio website using React. Include Home, About, Projects, Services and Contact pages. I will provide the content. Finish by 20 December.",
+    label: "Detailed Portfolio",
+    text: "Create a five-page portfolio website using React. It should include Home, About, Projects, Services and Contact pages. I will provide the text and images. The website must be completed by 20 January 2027.",
   },
   {
     label: "Food Delivery App",
-    text: "Make a simple mobile app for food delivery with payment.",
+    text: "Build a simple food delivery app for restaurants with online payment and live order tracking.",
   },
   {
-    label: "Responsive Ecommerce",
+    label: "Ecommerce Website",
     text: "Develop a responsive ecommerce website with product listings, cart and checkout. Use Next.js. The budget is ₹50,000 and delivery is required by 30 December.",
   },
 ];
@@ -58,19 +58,19 @@ export function RequestInput({
     <section
       id="analyze-section"
       aria-labelledby="request-input-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+      className="scroll-mt-20 rounded-2xl border border-white/[0.08] bg-[#191A1E] p-5 sm:p-7"
     >
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2
             id="request-input-heading"
-            className="text-xl font-bold tracking-tight text-slate-900"
+            className="text-xl font-semibold tracking-tight text-white sm:text-[22px]"
           >
             Paste your project request
           </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            Paste a WhatsApp message, email, or client note to extract confirmed
-            facts, unclear terms, and missing decisions.
+          <p className="mt-1 text-[14px] text-zinc-400">
+            Paste a WhatsApp message, email, or client note to identify what is
+            confirmed, unclear, and missing.
           </p>
         </div>
 
@@ -79,7 +79,7 @@ export function RequestInput({
             type="button"
             onClick={() => onChange("")}
             disabled={isLoading}
-            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-white/[0.1] bg-[#141518] px-3 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-[#23242A] hover:text-white disabled:opacity-50"
           >
             <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Clear</span>
@@ -87,9 +87,9 @@ export function RequestInput({
         )}
       </div>
 
-      {/* Sample presets for quick testing */}
+      {/* Example presets */}
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-slate-500">
+        <span className="text-[13px] font-medium text-zinc-400">
           Try an example:
         </span>
         {SAMPLE_REQUESTS.map((sample) => (
@@ -98,7 +98,7 @@ export function RequestInput({
             type="button"
             disabled={isLoading}
             onClick={() => onChange(sample.text)}
-            className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 disabled:opacity-50"
+            className="rounded-lg border border-white/[0.08] bg-[#1C1D21] px-3 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:border-[#6545F5]/60 hover:bg-[#6545F5]/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#6545F5] disabled:opacity-50"
           >
             {sample.label}
           </button>
@@ -121,17 +121,17 @@ export function RequestInput({
           aria-describedby="request-char-counter request-privacy-note"
           aria-invalid={isOversized || Boolean(validationError)}
           className={cn(
-            "w-full rounded-xl border bg-slate-50/50 p-4 text-sm leading-relaxed text-slate-900 placeholder:text-slate-400 transition-colors focus:bg-white focus:outline-none focus:ring-2",
+            "min-h-[172px] w-full rounded-xl border bg-[#141518] p-4 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 transition-colors focus:outline-none focus:ring-2",
             isOversized || validationError
-              ? "border-rose-300 focus:border-rose-500 focus:ring-rose-200"
-              : "border-slate-300 focus:border-indigo-500 focus:ring-indigo-200"
+              ? "border-rose-500/50 focus:border-rose-400 focus:ring-rose-500/20"
+              : "border-white/[0.1] hover:border-white/20 focus:border-[#6545F5] focus:ring-[#6545F5]/25"
           )}
         />
 
         {validationError && (
           <div
             role="alert"
-            className="mt-2.5 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] font-medium text-rose-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>{validationError}</span>
@@ -141,7 +141,7 @@ export function RequestInput({
         {isOversized && !validationError && (
           <div
             role="alert"
-            className="mt-2.5 flex items-center gap-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700"
+            className="mt-3 flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-[13px] font-medium text-rose-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span>
@@ -156,12 +156,12 @@ export function RequestInput({
             <p
               id="request-char-counter"
               className={cn(
-                "text-xs font-medium",
+                "text-[13px] font-medium",
                 isOversized
-                  ? "text-rose-600"
+                  ? "text-rose-400"
                   : charCount > MAX_REQUEST_LENGTH * 0.9
-                  ? "text-amber-600"
-                  : "text-slate-500"
+                  ? "text-amber-400"
+                  : "text-zinc-400"
               )}
             >
               {charCount.toLocaleString()} /{" "}
@@ -169,15 +169,14 @@ export function RequestInput({
             </p>
             <p
               id="request-privacy-note"
-              className="flex items-center gap-1.5 text-xs text-slate-500"
+              className="flex items-center gap-1.5 text-[13px] text-zinc-400"
             >
               <ShieldCheck
-                className="h-3.5 w-3.5 shrink-0 text-slate-400"
+                className="h-4 w-4 shrink-0 text-zinc-500"
                 aria-hidden="true"
               />
               <span>
-                Privacy note: This MVP does not save requests in an application
-                database.
+                Stateless analysis: requests are not saved in any database.
               </span>
             </p>
           </div>
@@ -185,7 +184,7 @@ export function RequestInput({
           <button
             type="submit"
             disabled={isDisabled}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-500"
+            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#6545F5] px-6 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#785BF7] active:bg-[#5738DF] focus:outline-none focus:ring-2 focus:ring-[#6545F5] focus:ring-offset-2 focus:ring-offset-[#191A1E] disabled:cursor-not-allowed disabled:bg-[#27282E] disabled:text-zinc-500 sm:w-auto"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
             <span>{isLoading ? "Analysing..." : "Analyse Request"}</span>
