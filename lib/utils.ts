@@ -1,10 +1,18 @@
 import type {
   AnalysisResult,
   ClientQuestion,
+  FollowUpResult,
+  OutputLanguage,
   ProjectBriefData,
   QuestionPriority,
+  ScopeChangeItem,
+  ScopeCheckResult,
 } from "@/types/analysis";
-import type { RawAiAnalysis } from "@/lib/schemas";
+import type {
+  RawAiAnalysis,
+  RawAiFollowUp,
+  RawAiScopeCheck,
+} from "@/lib/schemas";
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(" ");
@@ -137,7 +145,8 @@ const PRIORITY_ORDER: Record<QuestionPriority, number> = {
  */
 export function sanitizeAndVerifyAnalysis(
   raw: RawAiAnalysis,
-  originalText: string
+  originalText: string,
+  outputLanguage: OutputLanguage = "english"
 ): AnalysisResult {
   const confirmed = raw.confirmed.map((item) => {
     const check = verifyEvidenceQuotation(originalText, item.evidence);
@@ -159,6 +168,8 @@ export function sanitizeAndVerifyAnalysis(
       reason: item.reason.trim(),
       clarification: item.clarification.trim(),
       question: item.question.trim(),
+      quoteImpact: item.quoteImpact,
+      quoteImpactNote: item.quoteImpactNote.trim(),
       status: "unclear" as const,
       evidenceVerified: check.verified,
       evidenceNote: check.note,
@@ -169,6 +180,8 @@ export function sanitizeAndVerifyAnalysis(
     field: item.field.trim(),
     reason: item.reason.trim(),
     question: item.question.trim(),
+    quoteImpact: item.quoteImpact,
+    quoteImpactNote: item.quoteImpactNote.trim(),
     status: "missing" as const,
   }));
 
@@ -181,7 +194,9 @@ export function sanitizeAndVerifyAnalysis(
       const contextCheck = verifyEvidenceQuotation(originalText, item.context);
       return {
         term: termCheck.evidence,
-        context: contextCheck.verified ? contextCheck.evidence : termCheck.evidence,
+        context: contextCheck.verified
+          ? contextCheck.evidence
+          : termCheck.evidence,
         explanation: item.explanation.trim(),
         clarification: item.clarification.trim(),
         contextVerified: contextCheck.verified,
@@ -212,7 +227,7 @@ export function sanitizeAndVerifyAnalysis(
       const normalized = q.question
         .trim()
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, " ")
+        .replace(/[^a-z0-9\u0900-\u097f]+/g, " ")
         .trim();
       if (!normalized || seenQuestions.has(normalized)) {
         return false;
@@ -230,6 +245,7 @@ export function sanitizeAndVerifyAnalysis(
   return {
     projectTitle: raw.projectTitle.trim(),
     summary: raw.summary.trim(),
+    outputLanguage,
     confirmed,
     unclear,
     missing,
@@ -247,6 +263,84 @@ export function sanitizeAndVerifyAnalysis(
       pendingDecisions: raw.brief.pendingDecisions.trim(),
       definitionOfDone: raw.brief.definitionOfDone.trim(),
     },
+  };
+}
+
+export function sanitizeFollowUpResult(
+  raw: RawAiFollowUp,
+  originalRequest: string,
+  clientReply: string,
+  outputLanguage: OutputLanguage
+): FollowUpResult {
+  const combinedSource = `${originalRequest}\n\n${clientReply}`;
+
+  const replyStatuses = raw.replyStatuses.map((item) => {
+    if (item.status === "still_open" || !item.clientAnswerEvidence.trim()) {
+      return {
+        itemTitle: item.itemTitle.trim(),
+        status: item.status,
+        clientAnswerEvidence: "",
+        evidenceVerified: false,
+        summary: item.summary.trim(),
+        remainingQuestion: item.remainingQuestion?.trim() || undefined,
+      };
+    }
+
+    const check = verifyEvidenceQuotation(
+      clientReply,
+      item.clientAnswerEvidence
+    );
+    return {
+      itemTitle: item.itemTitle.trim(),
+      status: item.status,
+      clientAnswerEvidence: check.verified ? check.evidence : "",
+      evidenceVerified: check.verified,
+      summary: item.summary.trim(),
+      remainingQuestion: item.remainingQuestion?.trim() || undefined,
+    };
+  });
+
+  return {
+    summary: raw.summary.trim(),
+    replyStatuses,
+    updatedAnalysis: sanitizeAndVerifyAnalysis(
+      raw.updatedAnalysis,
+      combinedSource,
+      outputLanguage
+    ),
+  };
+}
+
+export function sanitizeScopeCheckResult(
+  raw: RawAiScopeCheck,
+  newMessage: string
+): ScopeCheckResult {
+  function verifyScopeItems(
+    items: RawAiScopeCheck["added"]
+  ): ScopeChangeItem[] {
+    return items.map((entry) => {
+      const check = entry.evidence.trim()
+        ? verifyEvidenceQuotation(newMessage, entry.evidence)
+        : { verified: false, evidence: "" };
+      return {
+        item: entry.item.trim(),
+        previousBriefDetail: entry.previousBriefDetail?.trim() || undefined,
+        newDetail: entry.newDetail.trim(),
+        evidence: check.verified ? check.evidence : "",
+        evidenceVerified: check.verified,
+        impact: entry.impact.trim(),
+        question: entry.question.trim(),
+      };
+    });
+  }
+
+  return {
+    summary: raw.summary.trim(),
+    hasScopeChanges: raw.hasScopeChanges,
+    added: verifyScopeItems(raw.added),
+    changed: verifyScopeItems(raw.changed),
+    removed: verifyScopeItems(raw.removed),
+    friendlyScopeCheckMessage: raw.friendlyScopeCheckMessage.trim(),
   };
 }
 
@@ -321,4 +415,24 @@ export function formatQuestionsAsText(questions: ClientQuestion[]): string {
         `${index + 1}. [${q.priority.toUpperCase()}] ${q.question}\n   Reason: ${q.reason}`
     ),
   ].join("\n\n");
+}
+
+export function formatFriendlyClientMessage(
+  projectTitle: string,
+  questions: ClientQuestion[],
+  outputLanguage: OutputLanguage
+): string {
+  const numbered = questions
+    .map((q, index) => `${index + 1}. ${q.question}`)
+    .join("\n");
+
+  if (outputLanguage === "hindi") {
+    return `नमस्ते!\n\n"${projectTitle}" प्रोजेक्ट शेयर करने के लिए धन्यवाद। सही अनुमान (estimate) और क्लियर प्लान बनाने से पहले बस कुछ ज़रूरी बातें कन्फर्म करनी हैं:\n\n${numbered || "अभी कोई अतिरिक्त सवाल नहीं है।"}\n\nजैसे ही आप ये जानकारी शेयर करेंगे, मैं आपको फाइनल स्कोप और टाइमलाइन भेज दूँगा। धन्यवाद!`;
+  }
+
+  if (outputLanguage === "marathi") {
+    return `नमस्कार!\n\n"${projectTitle}" प्रोजेक्टबद्दल माहिती शेअर केल्याबद्दल धन्यवाद. योग्य अंदाज (estimate) आणि स्पष्ट प्लॅन तयार करण्यासाठी खालील काही गोष्टी कन्फर्म करायच्या आहेत:\n\n${numbered || "सध्या कोणतेही अतिरिक्त प्रश्न नाहीत."}\n\nही माहिती मिळाल्यावर मी तुम्हाला फायनल स्कोप आणि टाइमलाइन पाठवेन. धन्यवाद!`;
+  }
+
+  return `Hi there,\n\nThanks for sharing the details for "${projectTitle}". Before I lock in an accurate estimate and timeline, could you please clarify a few quick points?\n\n${numbered || "Everything looks clear on our side!"}\n\nOnce you share these details, I'll update the project brief and send over the final scope for your confirmation.\n\nBest regards,`;
 }

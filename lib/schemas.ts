@@ -2,6 +2,14 @@ import { z } from "zod";
 
 export const MAX_REQUEST_LENGTH = 8000;
 
+export const OutputLanguageSchema = z
+  .enum(["english", "hindi", "marathi", "match"])
+  .default("english");
+
+export const QuoteImpactSchema = z
+  .enum(["blocks_quote", "decide_later"])
+  .default("decide_later");
+
 export const AnalyzeRequestSchema = z.object({
   requestText: z
     .string({ error: "Project request text is required." })
@@ -12,6 +20,7 @@ export const AnalyzeRequestSchema = z.object({
     .refine((value) => value.length <= MAX_REQUEST_LENGTH, {
       message: `Project request cannot exceed ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`,
     }),
+  outputLanguage: OutputLanguageSchema.optional().default("english"),
 });
 
 export const RawConfirmedSchema = z.object({
@@ -27,6 +36,8 @@ export const RawUnclearSchema = z.object({
   reason: z.string().min(1),
   clarification: z.string().min(1),
   question: z.string().min(1),
+  quoteImpact: QuoteImpactSchema,
+  quoteImpactNote: z.string().min(1),
   status: z.literal("unclear").default("unclear"),
 });
 
@@ -34,6 +45,8 @@ export const RawMissingSchema = z.object({
   field: z.string().min(1),
   reason: z.string().min(1),
   question: z.string().min(1),
+  quoteImpact: QuoteImpactSchema,
+  quoteImpactNote: z.string().min(1),
   status: z.literal("missing").default("missing"),
 });
 
@@ -87,3 +100,93 @@ export const RawAiAnalysisSchema = z.object({
 });
 
 export type RawAiAnalysis = z.infer<typeof RawAiAnalysisSchema>;
+
+// --- Addition 1: Close the loop with client replies ---
+
+export const FollowUpRequestSchema = z.object({
+  originalRequest: z.string().trim().min(1, "Original request is required."),
+  clientReply: z
+    .string({ error: "Client reply text is required." })
+    .transform((value) => value.trim())
+    .refine((value) => value.length > 0, {
+      message: "Please paste the client's reply before updating the brief.",
+    })
+    .refine((value) => value.length <= MAX_REQUEST_LENGTH, {
+      message: `Client reply cannot exceed ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`,
+    }),
+  currentBrief: RawProjectBriefSchema,
+  openItems: z.array(z.string()).max(60),
+  outputLanguage: OutputLanguageSchema.optional().default("english"),
+});
+
+export const RawReplyResolutionItemSchema = z.object({
+  itemTitle: z.string().min(1),
+  status: z.enum(["resolved", "partly_answered", "still_open"]),
+  clientAnswerEvidence: z.string().default(""),
+  summary: z.string().min(1),
+  remainingQuestion: z.string().optional().default(""),
+});
+
+export const RawAiFollowUpSchema = z.object({
+  summary: z.string().min(1),
+  replyStatuses: z.array(RawReplyResolutionItemSchema),
+  updatedAnalysis: RawAiAnalysisSchema,
+});
+
+export type RawAiFollowUp = z.infer<typeof RawAiFollowUpSchema>;
+
+// --- Addition 2: Catch scope changes ---
+
+export const ScopeCheckRequestSchema = z.object({
+  projectTitle: z.string().trim().min(1),
+  confirmedBrief: RawProjectBriefSchema,
+  confirmedDeliverables: z.array(z.string()).max(60),
+  newMessage: z
+    .string({ error: "New client message is required." })
+    .transform((value) => value.trim())
+    .refine((value) => value.length > 0, {
+      message: "Please paste a new client message to check for scope changes.",
+    })
+    .refine((value) => value.length <= MAX_REQUEST_LENGTH, {
+      message: `Client message cannot exceed ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`,
+    }),
+  outputLanguage: OutputLanguageSchema.optional().default("english"),
+});
+
+export const RawScopeChangeItemSchema = z.object({
+  item: z.string().min(1),
+  previousBriefDetail: z.string().optional().default(""),
+  newDetail: z.string().min(1),
+  evidence: z.string().default(""),
+  impact: z.string().min(1),
+  question: z.string().min(1),
+});
+
+export const RawAiScopeCheckSchema = z.object({
+  summary: z.string().min(1),
+  hasScopeChanges: z.boolean(),
+  added: z.array(RawScopeChangeItemSchema),
+  changed: z.array(RawScopeChangeItemSchema),
+  removed: z.array(RawScopeChangeItemSchema),
+  friendlyScopeCheckMessage: z.string().min(1),
+});
+
+export type RawAiScopeCheck = z.infer<typeof RawAiScopeCheckSchema>;
+
+// --- Addition 5: Client-ready shareable approval page ---
+
+export const ShareableBriefSchema = z.object({
+  version: z.literal(1),
+  createdAt: z.string().min(1),
+  projectTitle: z.string().min(1),
+  summary: z.string().min(1),
+  brief: RawProjectBriefSchema,
+  deliverables: z.array(z.string()),
+  pendingDecisions: z.array(z.string()),
+  openQuestions: z.array(
+    z.object({
+      question: z.string().min(1),
+      priority: z.enum(["high", "medium", "low"]),
+    })
+  ),
+});

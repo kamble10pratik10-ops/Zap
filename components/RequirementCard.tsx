@@ -4,17 +4,37 @@ import {
   HelpCircle,
   Quote,
   ShieldAlert,
+  Lock,
+  Clock,
 } from "lucide-react";
 import type {
   ConfirmedRequirement,
   UnclearRequirement,
   MissingInformation,
+  QuoteImpact,
 } from "@/types/analysis";
 
 type RequirementCardProps =
   | { variant: "confirmed"; item: ConfirmedRequirement }
   | { variant: "unclear"; item: UnclearRequirement }
   | { variant: "missing"; item: MissingInformation };
+
+function QuoteImpactBadge({ impact }: { impact: QuoteImpact }) {
+  if (impact === "blocks_quote") {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-md border border-rose-500/25 bg-rose-500/10 px-2 py-0.5 text-xs font-medium text-rose-300">
+        <Lock className="h-3 w-3" aria-hidden="true" />
+        <span>Blocks estimate</span>
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md border border-white/[0.1] bg-[#141518] px-2 py-0.5 text-xs font-medium text-zinc-300">
+      <Clock className="h-3 w-3 text-zinc-400" aria-hidden="true" />
+      <span>Can decide later</span>
+    </span>
+  );
+}
 
 export function RequirementCard(props: RequirementCardProps) {
   if (props.variant === "confirmed") {
@@ -84,7 +104,11 @@ export function RequirementCard(props: RequirementCardProps) {
             </span>
           </div>
 
-          <div className="mt-3.5 rounded-lg border border-amber-500/20 border-l-2 border-l-amber-400 bg-[#141518] p-3">
+          <div className="mt-2">
+            <QuoteImpactBadge impact={item.quoteImpact} />
+          </div>
+
+          <div className="mt-3 rounded-lg border border-amber-500/20 border-l-2 border-l-amber-400 bg-[#141518] p-3">
             <div className="flex items-center justify-between gap-2">
               <span className="text-xs font-medium text-amber-300">
                 Original client wording
@@ -150,9 +174,12 @@ export function RequirementCard(props: RequirementCardProps) {
           </span>
         </div>
 
-        <p className="mt-2 inline-block rounded-md border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-xs font-medium text-zinc-300">
-          Not specified in the request &mdash; To be confirmed
-        </p>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="inline-block rounded-md border border-white/[0.08] bg-[#141518] px-2.5 py-0.5 text-xs font-medium text-zinc-300">
+            Not specified in the request &mdash; To be confirmed
+          </span>
+          <QuoteImpactBadge impact={item.quoteImpact} />
+        </div>
 
         <p className="mt-3 text-[13px] leading-relaxed text-zinc-300 sm:text-[14px]">
           <span className="font-semibold text-zinc-100">Why it matters: </span>

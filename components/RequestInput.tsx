@@ -1,41 +1,72 @@
 "use client";
 
 import type { RefObject } from "react";
-import { Sparkles, ShieldCheck, Eraser, AlertCircle } from "lucide-react";
+import {
+  Sparkles,
+  ShieldCheck,
+  Eraser,
+  AlertCircle,
+  Languages,
+} from "lucide-react";
 import { MAX_REQUEST_LENGTH } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
+import type { OutputLanguage } from "@/types/analysis";
 
 interface RequestInputProps {
   value: string;
   onChange: (value: string) => void;
+  outputLanguage: OutputLanguage;
+  onLanguageChange: (language: OutputLanguage) => void;
   onSubmit: () => void;
   isLoading: boolean;
   validationError: string | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
 }
 
-const SAMPLE_REQUESTS: Array<{ label: string; text: string }> = [
+const SAMPLE_REQUESTS: Array<{
+  label: string;
+  text: string;
+  suggestedLang?: OutputLanguage;
+}> = [
   {
     label: "Vague Business Website",
     text: "Build a modern website for my business as soon as possible. I need it to look professional and attract more customers.",
+    suggestedLang: "english",
   },
   {
     label: "Detailed Portfolio",
     text: "Create a five-page portfolio website using React. It should include Home, About, Projects, Services and Contact pages. I will provide the text and images. The website must be completed by 20 January 2027.",
+    suggestedLang: "english",
   },
   {
     label: "Food Delivery App",
     text: "Build a simple food delivery app for restaurants with online payment and live order tracking.",
+    suggestedLang: "english",
   },
   {
-    label: "Ecommerce Website",
-    text: "Develop a responsive ecommerce website with product listings, cart and checkout. Use Next.js. The budget is ₹50,000 and delivery is required by 30 December.",
+    label: "Hinglish / Hindi Mix",
+    text: "Mujhe apne coaching institute ke liye ek modern website aur student login portal chahiye. Fees online pay honi chahiye aur website jaldi ready karni hai.",
+    suggestedLang: "hindi",
   },
+  {
+    label: "Marathi Mix",
+    text: "Mala majhya bakery sathi ek simple website banvaychi aahe jithe online cake order karta yeil ani WhatsApp var notification milel. Lavkar kara.",
+    suggestedLang: "marathi",
+  },
+];
+
+const LANGUAGE_OPTIONS: Array<{ value: OutputLanguage; label: string }> = [
+  { value: "english", label: "English" },
+  { value: "hindi", label: "Hindi (हिंदी)" },
+  { value: "marathi", label: "Marathi (मराठी)" },
+  { value: "match", label: "Match client language" },
 ];
 
 export function RequestInput({
   value,
   onChange,
+  outputLanguage,
+  onLanguageChange,
   onSubmit,
   isLoading,
   validationError,
@@ -69,8 +100,8 @@ export function RequestInput({
             Paste your project request
           </h2>
           <p className="mt-1 text-[14px] text-zinc-400">
-            Paste a WhatsApp message, email, or client note to identify what is
-            confirmed, unclear, and missing.
+            Supports English, Hindi, Marathi, or mixed-language messages.
+            Original wording is preserved verbatim as evidence.
           </p>
         </div>
 
@@ -97,7 +128,12 @@ export function RequestInput({
             key={sample.label}
             type="button"
             disabled={isLoading}
-            onClick={() => onChange(sample.text)}
+            onClick={() => {
+              onChange(sample.text);
+              if (sample.suggestedLang) {
+                onLanguageChange(sample.suggestedLang);
+              }
+            }}
             className="rounded-lg border border-white/[0.08] bg-[#1C1D21] px-3 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:border-[#6545F5]/60 hover:bg-[#6545F5]/15 hover:text-white focus:outline-none focus:ring-2 focus:ring-[#6545F5] disabled:opacity-50"
           >
             {sample.label}
@@ -117,7 +153,7 @@ export function RequestInput({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           disabled={isLoading}
-          placeholder="Example: Build a modern website for my business as soon as possible. I need it to look professional and attract more customers."
+          placeholder="Example: Build a modern website for my business as soon as possible. Or paste a Hindi, Marathi, or Hinglish WhatsApp request..."
           aria-describedby="request-char-counter request-privacy-note"
           aria-invalid={isOversized || Boolean(validationError)}
           className={cn(
@@ -127,6 +163,34 @@ export function RequestInput({
               : "border-white/[0.1] hover:border-white/20 focus:border-[#6545F5] focus:ring-[#6545F5]/25"
           )}
         />
+
+        {/* Language selector row */}
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.07] bg-[#141518] px-3.5 py-2.5">
+          <div className="flex items-center gap-2 text-[13px] text-zinc-300">
+            <Languages
+              className="h-4 w-4 text-[#B8AAFF]"
+              aria-hidden="true"
+            />
+            <label htmlFor="output-language-select" className="font-medium">
+              Client questions &amp; message language:
+            </label>
+          </div>
+          <select
+            id="output-language-select"
+            value={outputLanguage}
+            disabled={isLoading}
+            onChange={(e) =>
+              onLanguageChange(e.target.value as OutputLanguage)
+            }
+            className="rounded-lg border border-white/[0.1] bg-[#1C1D21] px-3 py-1.5 text-[13px] font-medium text-zinc-100 focus:border-[#6545F5] focus:outline-none focus:ring-2 focus:ring-[#6545F5]/25"
+          >
+            {LANGUAGE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        </div>
 
         {validationError && (
           <div

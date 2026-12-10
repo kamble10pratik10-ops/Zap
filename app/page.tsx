@@ -2,7 +2,13 @@
 
 import { useRef, useState } from "react";
 import { AlertCircle, RefreshCw, ShieldCheck, Layers, Send } from "lucide-react";
-import type { AnalysisResult, AnalyzeApiResponse } from "@/types/analysis";
+import type {
+  AnalysisResult,
+  AnalyzeApiResponse,
+  ClientQuestion,
+  OutputLanguage,
+  ProjectBriefData,
+} from "@/types/analysis";
 import { MAX_REQUEST_LENGTH } from "@/lib/schemas";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
@@ -12,14 +18,33 @@ import { AnalysisResults } from "@/components/AnalysisResults";
 import { ProjectBrief } from "@/components/ProjectBrief";
 import { DeliverablesChecklist } from "@/components/DeliverablesChecklist";
 import { ClientQuestions } from "@/components/ClientQuestions";
+import { ClientReplyLoop } from "@/components/ClientReplyLoop";
+import { ScopeDriftChecker } from "@/components/ScopeDriftChecker";
+import { ShareApprovalBar } from "@/components/ShareApprovalBar";
+
+function extractDeliverableTitles(data: AnalysisResult): string[] {
+  return data.deliverables.map((d) =>
+    d.description ? `${d.title} — ${d.description}` : d.title
+  );
+}
 
 export default function HomePage() {
   const [requestText, setRequestText] = useState("");
+  const [outputLanguage, setOutputLanguage] =
+    useState<OutputLanguage>("english");
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
+
   const [analysis, setAnalysis] = useState<AnalysisResult | null>(null);
+  const [previousAnalysis, setPreviousAnalysis] =
+    useState<AnalysisResult | null>(null);
   const [analysisRunId, setAnalysisRunId] = useState(0);
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
+
+  const [editedBrief, setEditedBrief] = useState<ProjectBriefData | null>(null);
+  const [editedDeliverables, setEditedDeliverables] = useState<string[]>([]);
+  const [editedQuestions, setEditedQuestions] = useState<ClientQuestion[]>([]);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
@@ -38,6 +63,13 @@ export default function HomePage() {
     setRequestText(nextValue);
     if (validationError) setValidationError(null);
     if (apiError) setApiError(null);
+  }
+
+  function syncWorkspaceFromAnalysis(nextAnalysis: AnalysisResult) {
+    setAnalysis(nextAnalysis);
+    setEditedBrief(nextAnalysis.brief);
+    setEditedDeliverables(extractDeliverableTitles(nextAnalysis));
+    setEditedQuestions(nextAnalysis.clientQuestions);
   }
 
   async function runAnalysis() {
@@ -64,7 +96,10 @@ export default function HomePage() {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ requestText: trimmed }),
+        body: JSON.stringify({
+          requestText: trimmed,
+          outputLanguage,
+        }),
       });
 
       let payload: AnalyzeApiResponse | null = null;
@@ -82,8 +117,10 @@ export default function HomePage() {
         return;
       }
 
-      setAnalysis(payload.data);
+      setPreviousAnalysis(null);
+      syncWorkspaceFromAnalysis(payload.data);
       setAnalysisRunId((prev) => prev + 1);
+      setWorkspaceVersion(0);
 
       setTimeout(() => {
         resultsRef.current?.scrollIntoView({
@@ -100,6 +137,23 @@ export default function HomePage() {
     }
   }
 
+  function handleApplyFollowUp(updatedAnalysis: AnalysisResult) {
+    if (analysis && !previousAnalysis) {
+      setPreviousAnalysis(analysis);
+    }
+    syncWorkspaceFromAnalysis(updatedAnalysis);
+    setWorkspaceVersion((prev) => prev + 1);
+  }
+
+  function handleUndoFollowUp() {
+    if (!previousAnalysis) return;
+    syncWorkspaceFromAnalysis(previousAnalysis);
+    setPreviousAnalysis(null);
+    setWorkspaceVersion((prev) => prev + 1);
+  }
+
+  const activeBrief = editedBrief ?? analysis?.brief;
+
   return (
     <div className="flex min-h-screen flex-col bg-[#111214]">
       <Header onStartAnalysing={scrollToAnalyzer} />
@@ -111,6 +165,8 @@ export default function HomePage() {
           <RequestInput
             value={requestText}
             onChange={handleTextChange}
+            outputLanguage={outputLanguage}
+            onLanguageChange={setOutputLanguage}
             onSubmit={runAnalysis}
             isLoading={isLoading}
             validationError={validationError}
@@ -147,7 +203,7 @@ export default function HomePage() {
 
           {isLoading && <LoadingState />}
 
-          {!isLoading && analysis && (
+          {!isLoading && analysis && activeBrief && (
             <div
               ref={resultsRef}
               key={analysisRunId}
@@ -159,18 +215,54 @@ export default function HomePage() {
               />
 
               <ProjectBrief
+                key={`brief-${analysisRunId}-${workspaceVersion}`}
                 projectTitle={analysis.projectTitle}
                 initialBrief={analysis.brief}
+                onBriefChange={setEditedBrief}
               />
 
               <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
                 <DeliverablesChecklist
+                  key={`deliv-${analysisRunId}-${workspaceVersion}`}
                   initialDeliverables={analysis.deliverables}
                   pendingDeliverables={analysis.pendingDeliverables}
+                  onDeliverablesChange={setEditedDeliverables}
                 />
 
-                <ClientQuestions initialQuestions={analysis.clientQuestions} />
+                <ClientQuestions
+                  key={`questions-${analysisRunId}-${workspaceVersion}`}
+                  projectTitle={analysis.projectTitle}
+                  outputLanguage={outputLanguage}
+                  initialQuestions={analysis.clientQuestions}
+                  onQuestionsChange={setEditedQuestions}
+                />
               </div>
+
+              <ClientReplyLoop
+                originalRequest={requestText}
+                analysis={analysis}
+                currentBrief={activeBrief}
+                outputLanguage={outputLanguage}
+                onApplyFollowUp={handleApplyFollowUp}
+                canUndo={Boolean(previousAnalysis)}
+                onUndoFollowUp={handleUndoFollowUp}
+              />
+
+              <ScopeDriftChecker
+                projectTitle={analysis.projectTitle}
+                confirmedBrief={activeBrief}
+                confirmedDeliverables={editedDeliverables}
+                outputLanguage={outputLanguage}
+              />
+
+              <ShareApprovalBar
+                projectTitle={analysis.projectTitle}
+                summary={analysis.summary}
+                brief={activeBrief}
+                deliverables={editedDeliverables}
+                pendingDeliverables={analysis.pendingDeliverables}
+                questions={editedQuestions}
+              />
             </div>
           )}
 
@@ -187,8 +279,8 @@ export default function HomePage() {
               How BriefReady works
             </h2>
             <p className="mt-1.5 text-[14px] text-zinc-400">
-              Three steps to turn ambiguous messages into an agreed plan before
-              writing code.
+              Turn ambiguous messages into an approved scope before writing
+              code.
             </p>
 
             <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -197,11 +289,11 @@ export default function HomePage() {
                   <Send className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="mt-3 text-[15px] font-semibold text-zinc-100">
-                  1. Paste the raw request
+                  1. Paste any request
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400 sm:text-[14px]">
-                  Drop in a WhatsApp message, email, or quick client note as
-                  received. No account or login required.
+                  Supports English, Hindi, Marathi, or mixed-language messages
+                  with verbatim source quotes preserved.
                 </p>
               </div>
 
@@ -210,11 +302,11 @@ export default function HomePage() {
                   <Layers className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="mt-3 text-[15px] font-semibold text-zinc-100">
-                  2. Separate facts from gaps
+                  2. Close the reply loop
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400 sm:text-[14px]">
-                  BriefReady extracts confirmed facts with verbatim quotes and
-                  isolates unclear wording and missing decisions.
+                  See what blocks an estimate, send questions, paste the
+                  client&apos;s answers, and catch scope drift early.
                 </p>
               </div>
 
@@ -223,11 +315,11 @@ export default function HomePage() {
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                 </span>
                 <h3 className="mt-3 text-[15px] font-semibold text-zinc-100">
-                  3. Edit and copy deliverables
+                  3. Share for approval
                 </h3>
                 <p className="mt-1.5 text-[13px] leading-relaxed text-zinc-400 sm:text-[14px]">
-                  Edit the 8-section brief, checklist, and client questions
-                  directly in your browser, then copy with one click.
+                  Generate a clean, shareable approval page so your client can
+                  confirm the final scope or send corrections.
                 </p>
               </div>
             </div>

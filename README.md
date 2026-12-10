@@ -1,89 +1,61 @@
 # BriefReady
 
-**Turn vague project requests into clear, actionable briefs.**
+**Don't let AI guess what the client meant. Let AI identify what needs to be clarified.**
 
-BriefReady helps freelancers and small development teams inspect raw client requests (from WhatsApp, email, or chat) before development starts. Instead of guessing what a client meant, it separates what is explicitly confirmed, what wording is ambiguous, and what critical decisions are missing.
+BriefReady turns vague, incomplete, or mixed-language client requests into structured briefs, quote-readiness blockers, editable deliverables checklists, prioritised client questions, and shareable client approval summaries.
 
-## Core Principle
+## Features
 
-> **BriefReady must not guess what the client meant. It identifies what is known and what needs clarification.**
-
-## Key Features
-
-- **Requirement Classification**:
-  - **Confirmed Requirements** (green): Explicitly stated items backed by exact source quotations verified verbatim against the original input.
-  - **Unclear Requirements** (amber): Mentioned phrases that are ambiguous or subjective, with reasons and clarification prompts.
-  - **Missing Information** (red): Critical project decisions absent from the request (labelled *"Not specified in the request · To be confirmed"*).
-- **Vague-Term Detection**: Flags subjective scope terms (e.g. *modern*, *simple*, *ASAP*, *affordable*) with original context and clarification advice.
-- **Editable 8-Section Project Brief**: Covers Overview, Objective, Confirmed Requirements, Deliverables, Constraints & Dates, Roles & Responsibilities, Pending Decisions, and Definition of Done — editable directly in the UI with one-click Copy Brief.
-- **Interactive Deliverables Checklist**: Confirmed deliverables only (tick/untick, edit, add, remove, copy), kept strictly separate from unresolved *"To be confirmed"* decisions.
-- **Prioritised Client Questions**: High, Medium, and Low priority questions tied directly to actual gaps, editable and copyable.
-- **Stateless MVP**: No account, login, or database storage required.
+- **Confirmed / Unclear / Missing Analysis**: Separates explicit facts (backed by exact verbatim quotes) from ambiguous wording and missing project decisions.
+- **What Blocks a Quote**: Groups unresolved items into *"Need an answer before estimating"* vs *"Can decide later"* with clear explanations.
+- **Mixed-Language Support**: Understands English, Hindi, Marathi, or mixed-language (e.g. Hinglish) requests, preserves original wording verbatim as evidence, and drafts client questions & messages in your chosen language.
+- **Editable 8-Section Project Brief & Deliverables Checklist**: Edit inline, tick/add/delete deliverables, keep unresolved items strictly separate under *"To be confirmed"*, and copy with one click.
+- **Prioritised Questions & Friendly Client Message**: High/Medium/Low questions plus a ready-to-copy client message draft.
+- **Close the Loop with Client Replies**: Paste client answers to mark open items as *Resolved*, *Partly answered*, or *Still open* and automatically refresh the brief.
+- **Catch Scope Changes**: Compare any follow-up client message against your confirmed brief to highlight *Added*, *Changed*, or *Removed* scope before work drifts.
+- **Client-Ready Approval Page (`/review`)**: Stateless shareable summary where clients can confirm scope or request corrections with zero login or database required.
 
 ## Tech Stack
 
-- **Framework**: Next.js (App Router) + React + TypeScript
-- **Styling**: Tailwind CSS
-- **Icons**: Lucide React
-- **Backend API**: Next.js Route Handler (`POST /api/analyze`)
-- **AI & Validation**: Google Gemini API (`@google/genai`) + Zod (`zod`)
+- Next.js 16 (App Router) + React 19 + TypeScript
+- Tailwind CSS v4 + Lucide React
+- Google Gemini API (`@google/genai`) + Zod (`zod`)
 
-## Project Structure
-
-```text
-app/
-  api/analyze/route.ts   # POST /api/analyze backend endpoint
-  globals.css            # Tailwind CSS entry & base light theme
-  layout.tsx             # Root layout and metadata
-  page.tsx               # Main application workspace
-components/
-  AnalysisResults.tsx    # Confirmed / Unclear / Missing / Vague terms UI
-  ClientQuestions.tsx    # Editable prioritised client questions
-  CopyButton.tsx         # Clipboard copy button with status feedback
-  DeliverablesChecklist.tsx # Interactive deliverables & pending decisions
-  Header.tsx             # Navigation bar
-  Hero.tsx               # Hero section and example breakdown
-  LoadingState.tsx       # Analysis loading state
-  ProjectBrief.tsx       # Editable 8-section project brief
-  RequestInput.tsx       # Input textarea, validation, and sample presets
-  RequirementCard.tsx    # Status card with verified quotation display
-lib/
-  ai.ts                  # Server-side Gemini client & response validation
-  prompt.ts              # System rules and prompt-injection safe wrapper
-  schemas.ts             # Zod schemas for request and AI output
-  utils.ts               # Exact substring verification & text formatters
-types/
-  analysis.ts            # TypeScript types for analysis workflow
-```
-
-## Local Setup
+## Local Development
 
 1. Install dependencies:
-
    ```bash
    npm install
    ```
-
-2. Create `.env.local` based on `.env.example`:
-
-   ```bash
+2. Create `.env.local` (based on `.env.example`):
+   ```env
    GEMINI_API_KEY=your_gemini_api_key_here
    GEMINI_MODEL=gemini-2.5-flash
    ```
-
-3. Start the development server:
-
+3. Run dev or production server:
    ```bash
    npm run dev
    ```
 
-4. Open `http://localhost:3000`.
+## Deployment
 
-## Deployment (Vercel)
+### Vercel
+1. Push this repository to GitHub (never commit `.env.local`).
+2. Import the repository in [Vercel](https://vercel.com/new).
+3. Add Environment Variables in **Project Settings → Environment Variables**:
+   - `GEMINI_API_KEY` (required)
+   - `GEMINI_MODEL` (`gemini-2.5-flash`, optional)
+4. Deploy.
 
-1. Push the repository to GitHub (never commit `.env.local` or API keys).
-2. Import the repository in Vercel.
-3. Configure environment variables in Vercel Project Settings:
-   - `GEMINI_API_KEY`
-   - `GEMINI_MODEL` (optional, defaults to `gemini-2.5-flash`)
-4. Deploy and verify the production workflow.
+### Render
+1. Push this repository to GitHub.
+2. Create a **New Web Service** (or **Blueprint** using [render.yaml](render.yaml)) in [Render](https://render.com).
+3. Settings:
+   - **Runtime:** Node (Node 20 via `.nvmrc` / `engines`)
+   - **Build Command:** `npm ci && npm run build`
+   - **Start Command:** `npm run start`
+   - **Health Check Path:** `/api/health`
+4. Add Environment Variables:
+   - `GEMINI_API_KEY` (required)
+   - `GEMINI_MODEL` (`gemini-2.5-flash`, optional)
+5. Deploy.

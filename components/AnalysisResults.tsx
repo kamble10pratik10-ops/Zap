@@ -9,6 +9,8 @@ import {
   ChevronDown,
   ChevronUp,
   ArrowUp,
+  Lock,
+  Clock,
 } from "lucide-react";
 import type { AnalysisResult } from "@/types/analysis";
 import { RequirementCard } from "@/components/RequirementCard";
@@ -26,12 +28,35 @@ export function AnalysisResults({
     confirmed: true,
     unclear: true,
     missing: true,
+    quoteBlockers: true,
     vague: true,
   });
 
   function toggleSection(key: keyof typeof openSections) {
     setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
   }
+
+  const unresolvedItems = [
+    ...analysis.unclear.map((u) => ({
+      title: u.title,
+      sourceType: "Unclear" as const,
+      quoteImpact: u.quoteImpact,
+      quoteImpactNote: u.quoteImpactNote,
+    })),
+    ...analysis.missing.map((m) => ({
+      title: m.field,
+      sourceType: "Missing" as const,
+      quoteImpact: m.quoteImpact,
+      quoteImpactNote: m.quoteImpactNote,
+    })),
+  ];
+
+  const blocksQuoteItems = unresolvedItems.filter(
+    (item) => item.quoteImpact === "blocks_quote"
+  );
+  const decideLaterItems = unresolvedItems.filter(
+    (item) => item.quoteImpact === "decide_later"
+  );
 
   return (
     <div className="animate-fade-in-up space-y-6">
@@ -123,6 +148,14 @@ export function AnalysisResults({
             >
               Missing
             </a>
+            {unresolvedItems.length > 0 && (
+              <a
+                href="#section-quote-blockers"
+                className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+              >
+                Quote blockers ({blocksQuoteItems.length})
+              </a>
+            )}
             {analysis.vagueTerms.length > 0 && (
               <a
                 href="#section-vague-terms"
@@ -135,7 +168,7 @@ export function AnalysisResults({
               href="#section-project-brief"
               className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
             >
-              Project brief
+              Brief
             </a>
             <a
               href="#section-deliverables"
@@ -147,7 +180,25 @@ export function AnalysisResults({
               href="#section-client-questions"
               className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
             >
-              Client questions
+              Questions
+            </a>
+            <a
+              href="#section-reply-loop"
+              className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+            >
+              Client reply
+            </a>
+            <a
+              href="#section-scope-check"
+              className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+            >
+              Scope check
+            </a>
+            <a
+              href="#section-share-approval"
+              className="rounded-lg border border-white/[0.08] bg-[#141518] px-2.5 py-1 text-zinc-300 transition-colors hover:border-white/20 hover:text-white"
+            >
+              Client approval
             </a>
           </nav>
 
@@ -373,6 +424,153 @@ export function AnalysisResults({
             </p>
           ))}
       </section>
+
+      {/* 4b. Quote Readiness — What Blocks a Quote */}
+      {unresolvedItems.length > 0 && (
+        <section
+          id="section-quote-blockers"
+          aria-labelledby="quote-blockers-heading"
+          className="scroll-mt-24 rounded-2xl border border-white/[0.08] bg-[#191A1E] p-5 sm:p-6"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-rose-500/30 bg-rose-500/10 text-rose-300">
+                <Lock className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <h3
+                  id="quote-blockers-heading"
+                  className="text-lg font-semibold text-white sm:text-xl"
+                >
+                  What Blocks a Quote
+                </h3>
+                <p className="text-[13px] text-zinc-400 sm:text-[14px]">
+                  Separates decisions that block pricing/time estimation from
+                  details you can confirm later.
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-semibold text-rose-300">
+                {blocksQuoteItems.length} Estimate blockers
+              </span>
+              <button
+                type="button"
+                onClick={() => toggleSection("quoteBlockers")}
+                aria-expanded={openSections.quoteBlockers}
+                aria-label={
+                  openSections.quoteBlockers
+                    ? "Collapse What Blocks a Quote"
+                    : "Expand What Blocks a Quote"
+                }
+                className="rounded-lg border border-white/[0.08] bg-[#141518] p-1.5 text-zinc-400 transition-colors hover:text-white focus:outline-none focus:ring-2 focus:ring-[#6545F5]"
+              >
+                {openSections.quoteBlockers ? (
+                  <ChevronUp className="h-4 w-4" aria-hidden="true" />
+                ) : (
+                  <ChevronDown className="h-4 w-4" aria-hidden="true" />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {openSections.quoteBlockers && (
+            <div className="mt-5 grid grid-cols-1 gap-4 lg:grid-cols-2">
+              {/* Group 1: Need an answer before estimating */}
+              <div className="rounded-xl border border-rose-500/25 bg-[#1C1D21] p-4">
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+                  <div className="flex items-center gap-2">
+                    <Lock
+                      className="h-4 w-4 text-rose-300"
+                      aria-hidden="true"
+                    />
+                    <h4 className="text-[15px] font-semibold text-rose-200">
+                      Need an answer before estimating
+                    </h4>
+                  </div>
+                  <span className="text-xs font-semibold text-rose-300">
+                    {blocksQuoteItems.length}
+                  </span>
+                </div>
+
+                {blocksQuoteItems.length > 0 ? (
+                  <ul className="mt-3 space-y-2.5">
+                    {blocksQuoteItems.map((item, idx) => (
+                      <li
+                        key={`${item.title}-${idx}`}
+                        className="rounded-lg border border-white/[0.07] bg-[#141518] p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold text-zinc-100">
+                            {item.title}
+                          </span>
+                          <span className="rounded border border-white/[0.1] bg-[#1C1D21] px-2 py-0.5 text-xs text-zinc-300">
+                            {item.sourceType}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">
+                          {item.quoteImpactNote}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-[13px] text-zinc-400">
+                    No quote-blocking gaps remain — you can draft an initial
+                    estimate.
+                  </p>
+                )}
+              </div>
+
+              {/* Group 2: Can decide later */}
+              <div className="rounded-xl border border-white/[0.08] bg-[#1C1D21] p-4">
+                <div className="flex items-center justify-between gap-2 border-b border-white/[0.07] pb-3">
+                  <div className="flex items-center gap-2">
+                    <Clock
+                      className="h-4 w-4 text-zinc-300"
+                      aria-hidden="true"
+                    />
+                    <h4 className="text-[15px] font-semibold text-zinc-100">
+                      Can decide later
+                    </h4>
+                  </div>
+                  <span className="text-xs font-semibold text-zinc-400">
+                    {decideLaterItems.length}
+                  </span>
+                </div>
+
+                {decideLaterItems.length > 0 ? (
+                  <ul className="mt-3 space-y-2.5">
+                    {decideLaterItems.map((item, idx) => (
+                      <li
+                        key={`${item.title}-${idx}`}
+                        className="rounded-lg border border-white/[0.07] bg-[#141518] p-3"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold text-zinc-100">
+                            {item.title}
+                          </span>
+                          <span className="rounded border border-white/[0.1] bg-[#1C1D21] px-2 py-0.5 text-xs text-zinc-300">
+                            {item.sourceType}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[13px] leading-relaxed text-zinc-400">
+                          {item.quoteImpactNote}
+                        </p>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <p className="mt-3 text-[13px] text-zinc-400">
+                    All remaining items affect initial scope or estimation.
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 5. Vague Terms Detected */}
       {analysis.vagueTerms.length > 0 && (

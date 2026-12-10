@@ -30,7 +30,10 @@ export async function POST(request: Request) {
   }
 
   try {
-    const analysis = await analyzeProjectRequest(parsedRequest.data.requestText);
+    const analysis = await analyzeProjectRequest(
+      parsedRequest.data.requestText,
+      parsedRequest.data.outputLanguage
+    );
     return NextResponse.json(
       {
         success: true,

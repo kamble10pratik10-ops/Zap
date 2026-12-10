@@ -9,22 +9,29 @@ import { CopyButton } from "@/components/CopyButton";
 interface ProjectBriefProps {
   projectTitle: string;
   initialBrief: ProjectBriefData;
+  onBriefChange?: (brief: ProjectBriefData) => void;
 }
 
 export function ProjectBrief({
   projectTitle,
   initialBrief,
+  onBriefChange,
 }: ProjectBriefProps) {
   const [brief, setBrief] = useState<ProjectBriefData>(initialBrief);
   const [isEdited, setIsEdited] = useState(false);
 
   function handleSectionChange(key: keyof ProjectBriefData, value: string) {
-    setBrief((prev) => ({ ...prev, [key]: value }));
+    setBrief((prev) => {
+      const next = { ...prev, [key]: value };
+      onBriefChange?.(next);
+      return next;
+    });
     setIsEdited(true);
   }
 
   function handleReset() {
     setBrief(initialBrief);
+    onBriefChange?.(initialBrief);
     setIsEdited(false);
   }
 
@@ -57,7 +64,7 @@ export function ProjectBrief({
             </div>
             <p className="mt-0.5 text-[13px] text-zinc-400 sm:text-[14px]">
               Built strictly from confirmed facts. Click any section below to
-              edit before copying.
+              edit before copying or sharing.
             </p>
           </div>
         </div>

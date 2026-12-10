@@ -12,11 +12,13 @@ import { CopyButton } from "@/components/CopyButton";
 interface DeliverablesChecklistProps {
   initialDeliverables: DeliverableItem[];
   pendingDeliverables: PendingDeliverable[];
+  onDeliverablesChange?: (items: string[]) => void;
 }
 
 export function DeliverablesChecklist({
   initialDeliverables,
   pendingDeliverables,
+  onDeliverablesChange,
 }: DeliverablesChecklistProps) {
   const [items, setItems] = useState<EditableChecklistItem[]>(() =>
     initialDeliverables.map((d, index) => ({
@@ -29,8 +31,18 @@ export function DeliverablesChecklist({
   );
   const [newItemText, setNewItemText] = useState("");
 
+  function updateItems(
+    updater: (prev: EditableChecklistItem[]) => EditableChecklistItem[]
+  ) {
+    setItems((prev) => {
+      const next = updater(prev);
+      onDeliverablesChange?.(next.map((item) => item.text));
+      return next;
+    });
+  }
+
   function toggleItem(id: string) {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, checked: !item.checked } : item
       )
@@ -38,13 +50,13 @@ export function DeliverablesChecklist({
   }
 
   function updateItemText(id: string, text: string) {
-    setItems((prev) =>
+    updateItems((prev) =>
       prev.map((item) => (item.id === id ? { ...item, text } : item))
     );
   }
 
   function removeItem(id: string) {
-    setItems((prev) => prev.filter((item) => item.id !== id));
+    updateItems((prev) => prev.filter((item) => item.id !== id));
   }
 
   function handleAddItem(e: React.FormEvent) {
@@ -52,7 +64,7 @@ export function DeliverablesChecklist({
     const trimmed = newItemText.trim();
     if (!trimmed) return;
 
-    setItems((prev) => [
+    updateItems((prev) => [
       ...prev,
       {
         id: `deliv-custom-${Date.now()}`,
@@ -162,7 +174,10 @@ export function DeliverablesChecklist({
         </div>
 
         {/* Add custom deliverable */}
-        <form onSubmit={handleAddItem} className="mt-4 flex flex-col gap-2 sm:flex-row">
+        <form
+          onSubmit={handleAddItem}
+          className="mt-4 flex flex-col gap-2 sm:flex-row"
+        >
           <label htmlFor="new-deliverable-input" className="sr-only">
             Add a new deliverable
           </label>
