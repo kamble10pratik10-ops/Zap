@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   CheckCircle2,
   AlertTriangle,
@@ -65,6 +65,7 @@ export function ClientReplyLoop({
   const [followUpResult, setFollowUpResult] = useState<FollowUpResult | null>(
     null
   );
+  const inFlightRef = useRef(false);
 
   const openItems = [
     ...analysis.unclear.map((u) => `${u.title} (${u.question})`),
@@ -73,8 +74,13 @@ export function ClientReplyLoop({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    if (inFlightRef.current) return;
+
     const trimmed = replyText.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed) {
+      setError("Please paste the client's reply before updating the brief.");
+      return;
+    }
     if (trimmed.length > MAX_REQUEST_LENGTH) {
       setError(
         `Reply cannot exceed ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`
@@ -82,6 +88,7 @@ export function ClientReplyLoop({
       return;
     }
 
+    inFlightRef.current = true;
     setError(null);
     setIsLoading(true);
 
@@ -98,10 +105,16 @@ export function ClientReplyLoop({
         }),
       });
 
-      const payload = (await response.json()) as FollowUpApiResponse;
-      if (!response.ok || !payload.success || !payload.data) {
+      let payload: FollowUpApiResponse | null = null;
+      try {
+        payload = (await response.json()) as FollowUpApiResponse;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok || !payload?.success || !payload.data) {
         setError(
-          payload.error || "Could not process client reply. Please try again."
+          payload?.error || "Could not process client reply. Please try again."
         );
         return;
       }
@@ -113,6 +126,7 @@ export function ClientReplyLoop({
         "Network error while processing the client reply. Please try again."
       );
     } finally {
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   }

@@ -190,3 +190,112 @@ export const ShareableBriefSchema = z.object({
     })
   ),
 });
+
+// --- Same-tab browser recovery draft schema ---
+
+export const AnalysisResultSchema = z.object({
+  projectTitle: z.string().min(1),
+  summary: z.string().min(1),
+  outputLanguage: OutputLanguageSchema,
+  confirmed: z.array(
+    z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      evidence: z.string(),
+      status: z.literal("confirmed"),
+      evidenceVerified: z.boolean(),
+      evidenceNote: z.string().optional(),
+    })
+  ),
+  unclear: z.array(
+    z.object({
+      title: z.string().min(1),
+      evidence: z.string(),
+      reason: z.string().min(1),
+      clarification: z.string().min(1),
+      question: z.string().min(1),
+      quoteImpact: QuoteImpactSchema,
+      quoteImpactNote: z.string().min(1),
+      status: z.literal("unclear"),
+      evidenceVerified: z.boolean(),
+      evidenceNote: z.string().optional(),
+    })
+  ),
+  missing: z.array(
+    z.object({
+      field: z.string().min(1),
+      reason: z.string().min(1),
+      question: z.string().min(1),
+      quoteImpact: QuoteImpactSchema,
+      quoteImpactNote: z.string().min(1),
+      status: z.literal("missing"),
+    })
+  ),
+  vagueTerms: z.array(
+    z.object({
+      term: z.string().min(1),
+      context: z.string(),
+      explanation: z.string().min(1),
+      clarification: z.string().min(1),
+      contextVerified: z.boolean(),
+    })
+  ),
+  deliverables: z.array(
+    z.object({
+      title: z.string().min(1),
+      description: z.string().min(1),
+      source: z.string(),
+      status: z.literal("confirmed"),
+      sourceVerified: z.boolean(),
+    })
+  ),
+  pendingDeliverables: z.array(RawPendingDeliverableSchema),
+  clientQuestions: z.array(
+    z.object({
+      id: z.string().min(1),
+      question: z.string().min(1),
+      priority: z.enum(["high", "medium", "low"]),
+      reason: z.string().min(1),
+    })
+  ),
+  brief: RawProjectBriefSchema,
+});
+
+export const EditableChecklistItemSchema = z.object({
+  id: z.string().min(1),
+  text: z.string(),
+  checked: z.boolean(),
+  source: z.string().optional(),
+  isCustom: z.boolean().optional(),
+});
+
+export const ImportedSourceSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  kind: z.string().min(1),
+  block: z.string(),
+});
+
+export const SessionDraftSchema = z.object({
+  version: z.literal(1),
+  savedAt: z.string().min(1),
+  requestText: z.string(),
+  outputLanguage: OutputLanguageSchema,
+  importedSources: z.array(ImportedSourceSchema),
+  analysis: AnalysisResultSchema.nullable(),
+  previousAnalysis: AnalysisResultSchema.nullable(),
+  editedBrief: RawProjectBriefSchema.nullable(),
+  checklistItems: z.array(EditableChecklistItemSchema).nullable(),
+  editedQuestions: z
+    .array(
+      z.object({
+        id: z.string().min(1),
+        question: z.string(),
+        priority: z.enum(["high", "medium", "low"]),
+        reason: z.string().min(1),
+      })
+    )
+    .nullable(),
+});
+
+export type SessionDraft = z.infer<typeof SessionDraftSchema>;

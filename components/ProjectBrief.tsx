@@ -9,16 +9,21 @@ import { CopyButton } from "@/components/CopyButton";
 interface ProjectBriefProps {
   projectTitle: string;
   initialBrief: ProjectBriefData;
+  originalBrief?: ProjectBriefData;
   onBriefChange?: (brief: ProjectBriefData) => void;
 }
 
 export function ProjectBrief({
   projectTitle,
   initialBrief,
+  originalBrief,
   onBriefChange,
 }: ProjectBriefProps) {
+  const resetTarget = originalBrief ?? initialBrief;
   const [brief, setBrief] = useState<ProjectBriefData>(initialBrief);
-  const [isEdited, setIsEdited] = useState(false);
+  const [isEdited, setIsEdited] = useState(
+    () => JSON.stringify(initialBrief) !== JSON.stringify(resetTarget)
+  );
 
   function handleSectionChange(key: keyof ProjectBriefData, value: string) {
     setBrief((prev) => {
@@ -30,8 +35,8 @@ export function ProjectBrief({
   }
 
   function handleReset() {
-    setBrief(initialBrief);
-    onBriefChange?.(initialBrief);
+    setBrief(resetTarget);
+    onBriefChange?.(resetTarget);
     setIsEdited(false);
   }
 

@@ -11,6 +11,7 @@ import {
 import { MAX_REQUEST_LENGTH } from "@/lib/schemas";
 import { cn } from "@/lib/utils";
 import type { OutputLanguage } from "@/types/analysis";
+import { SourceImporter, type ImportedSource } from "@/components/SourceImporter";
 
 interface RequestInputProps {
   value: string;
@@ -21,6 +22,12 @@ interface RequestInputProps {
   isLoading: boolean;
   validationError: string | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
+  sources: ImportedSource[];
+  onSourcesChange: (sources: ImportedSource[]) => void;
+  onRemoveSource: (source: ImportedSource) => void;
+  onImportText: (text: string) => void;
+  hasSavedDraft?: boolean;
+  onClearSavedDraft?: () => void;
 }
 
 const SAMPLE_REQUESTS: Array<{
@@ -71,6 +78,12 @@ export function RequestInput({
   isLoading,
   validationError,
   textareaRef,
+  sources,
+  onSourcesChange,
+  onRemoveSource,
+  onImportText,
+  hasSavedDraft,
+  onClearSavedDraft,
 }: RequestInputProps) {
   const charCount = value.length;
   const trimmedLength = value.trim().length;
@@ -80,9 +93,7 @@ export function RequestInput({
 
   function handleFormSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!isDisabled) {
-      onSubmit();
-    }
+    onSubmit();
   }
 
   return (
@@ -105,17 +116,29 @@ export function RequestInput({
           </p>
         </div>
 
-        {value.length > 0 && (
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            disabled={isLoading}
-            className="inline-flex items-center gap-1.5 self-start rounded-lg border border-white/[0.1] bg-[#141518] px-3 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-[#23242A] hover:text-white disabled:opacity-50"
-          >
-            <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Clear</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 self-start">
+          {value.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onChange("")}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/[0.1] bg-[#141518] px-3 py-1.5 text-[13px] font-medium text-zinc-300 transition-colors hover:border-white/20 hover:bg-[#23242A] hover:text-white disabled:opacity-50"
+            >
+              <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Clear input</span>
+            </button>
+          )}
+          {hasSavedDraft && onClearSavedDraft && (
+            <button
+              type="button"
+              onClick={onClearSavedDraft}
+              disabled={isLoading}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[13px] font-medium text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-50"
+            >
+              <span>Clear saved draft</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Example presets */}
@@ -162,6 +185,14 @@ export function RequestInput({
               ? "border-rose-500/50 focus:border-rose-400 focus:ring-rose-500/20"
               : "border-white/[0.1] hover:border-white/20 focus:border-[#6545F5] focus:ring-[#6545F5]/25"
           )}
+        />
+
+        <SourceImporter
+          disabled={isLoading}
+          onAppend={onImportText}
+          sources={sources}
+          onSourcesChange={onSourcesChange}
+          onRemove={onRemoveSource}
         />
 
         {/* Language selector row */}
@@ -233,14 +264,18 @@ export function RequestInput({
             </p>
             <p
               id="request-privacy-note"
-              className="flex items-center gap-1.5 text-[13px] text-zinc-400"
+              className="flex items-start gap-1.5 text-[13px] text-zinc-400"
             >
               <ShieldCheck
-                className="h-4 w-4 shrink-0 text-zinc-500"
+                className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500"
                 aria-hidden="true"
               />
               <span>
-                Stateless analysis: requests are not saved in any database.
+                Same-tab recovery stores your request, analysis, and edits
+                unencrypted in this tab&apos;s browser{" "}
+                <code className="text-zinc-300">sessionStorage</code> until you
+                clear the draft or close this tab. Uploaded file binaries are
+                never saved, and nothing is sent to a server database.
               </span>
             </p>
           </div>

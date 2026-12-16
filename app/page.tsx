@@ -1,7 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertCircle, RefreshCw, ShieldCheck, Layers, Send } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import {
+  AlertCircle,
+  RefreshCw,
+  ShieldCheck,
+  Layers,
+  Send,
+  RotateCcw,
+  Trash2,
+  X,
+} from "lucide-react";
 import type {
   AnalysisResult,
   AnalyzeApiResponse,
@@ -10,6 +19,12 @@ import type {
   ProjectBriefData,
 } from "@/types/analysis";
 import { MAX_REQUEST_LENGTH } from "@/lib/schemas";
+import type { EditableChecklistItem } from "@/lib/utils";
+import {
+  clearSessionDraft,
+  loadSessionDraft,
+  saveSessionDraft,
+} from "@/lib/draft";
 import { Header } from "@/components/Header";
 import { Hero } from "@/components/Hero";
 import { RequestInput } from "@/components/RequestInput";
@@ -21,11 +36,26 @@ import { ClientQuestions } from "@/components/ClientQuestions";
 import { ClientReplyLoop } from "@/components/ClientReplyLoop";
 import { ScopeDriftChecker } from "@/components/ScopeDriftChecker";
 import { ShareApprovalBar } from "@/components/ShareApprovalBar";
+import { ProposalBuilder } from "@/components/ProposalBuilder";
+import { ProjectHistory } from "@/components/ProjectHistory";
+import type { ImportedSource } from "@/components/SourceImporter";
 
 function extractDeliverableTitles(data: AnalysisResult): string[] {
   return data.deliverables.map((d) =>
     d.description ? `${d.title} — ${d.description}` : d.title
   );
+}
+
+function buildChecklistFromAnalysis(
+  data: AnalysisResult
+): EditableChecklistItem[] {
+  return data.deliverables.map((d, index) => ({
+    id: `deliv-${index + 1}`,
+    text: d.description ? `${d.title} — ${d.description}` : d.title,
+    checked: false,
+    source: d.sourceVerified ? d.source : undefined,
+    isCustom: false,
+  }));
 }
 
 export default function HomePage() {
@@ -43,11 +73,95 @@ export default function HomePage() {
   const [workspaceVersion, setWorkspaceVersion] = useState(0);
 
   const [editedBrief, setEditedBrief] = useState<ProjectBriefData | null>(null);
-  const [editedDeliverables, setEditedDeliverables] = useState<string[]>([]);
+  const [checklistItems, setChecklistItems] = useState<
+    EditableChecklistItem[] | null
+  >(null);
   const [editedQuestions, setEditedQuestions] = useState<ClientQuestion[]>([]);
+  const [importedSources, setImportedSources] = useState<ImportedSource[]>([]);
+
+  const [draftNotice, setDraftNotice] = useState<{
+    kind: "restored" | "corrupted" | "cleared";
+    message: string;
+  } | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const resultsRef = useRef<HTMLDivElement | null>(null);
+  const analyzeInFlightRef = useRef(false);
+  const draftHydratedRef = useRef(false);
+
+  // Restore same-tab sessionStorage draft once on mount without auto-running API requests.
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const loaded = loadSessionDraft();
+      if (loaded.status === "restored") {
+        const d = loaded.draft;
+        setRequestText(d.requestText);
+        setOutputLanguage(d.outputLanguage);
+        setImportedSources(d.importedSources);
+        setAnalysis(d.analysis);
+        setPreviousAnalysis(d.previousAnalysis);
+        setEditedBrief(d.editedBrief ?? d.analysis?.brief ?? null);
+        setChecklistItems(
+          d.checklistItems ??
+            (d.analysis ? buildChecklistFromAnalysis(d.analysis) : null)
+        );
+        setEditedQuestions(
+          d.editedQuestions ?? d.analysis?.clientQuestions ?? []
+        );
+        setAnalysisRunId((prev) => prev + 1);
+        setWorkspaceVersion((prev) => prev + 1);
+        setDraftNotice({
+          kind: "restored",
+          message: `Restored your saved work from this browser tab's sessionStorage (${new Date(d.savedAt).toLocaleTimeString()}). No AI request was re-run.`,
+        });
+      } else if (loaded.status === "corrupted") {
+        setDraftNotice({
+          kind: "corrupted",
+          message: loaded.message,
+        });
+      }
+      draftHydratedRef.current = true;
+    }, 0);
+
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  // Persist current workspace edits to this browser tab's sessionStorage.
+  useEffect(() => {
+    if (!draftHydratedRef.current) return;
+
+    const hasContent =
+      requestText.trim().length > 0 ||
+      importedSources.length > 0 ||
+      analysis !== null;
+
+    if (!hasContent) {
+      clearSessionDraft();
+      return;
+    }
+
+    saveSessionDraft({
+      version: 1,
+      savedAt: new Date().toISOString(),
+      requestText,
+      outputLanguage,
+      importedSources,
+      analysis,
+      previousAnalysis,
+      editedBrief,
+      checklistItems,
+      editedQuestions: analysis ? editedQuestions : null,
+    });
+  }, [
+    requestText,
+    outputLanguage,
+    importedSources,
+    analysis,
+    previousAnalysis,
+    editedBrief,
+    checklistItems,
+    editedQuestions,
+  ]);
 
   function scrollToAnalyzer() {
     const el = document.getElementById("analyze-section");
@@ -68,11 +182,32 @@ export default function HomePage() {
   function syncWorkspaceFromAnalysis(nextAnalysis: AnalysisResult) {
     setAnalysis(nextAnalysis);
     setEditedBrief(nextAnalysis.brief);
-    setEditedDeliverables(extractDeliverableTitles(nextAnalysis));
+    setChecklistItems(buildChecklistFromAnalysis(nextAnalysis));
     setEditedQuestions(nextAnalysis.clientQuestions);
   }
 
+  function handleClearSavedDraft() {
+    if (analyzeInFlightRef.current) return;
+    clearSessionDraft();
+    setRequestText("");
+    setOutputLanguage("english");
+    setImportedSources([]);
+    setAnalysis(null);
+    setPreviousAnalysis(null);
+    setEditedBrief(null);
+    setChecklistItems(null);
+    setEditedQuestions([]);
+    setValidationError(null);
+    setApiError(null);
+    setDraftNotice({
+      kind: "cleared",
+      message: "Saved browser-tab draft cleared.",
+    });
+  }
+
   async function runAnalysis() {
+    if (analyzeInFlightRef.current) return;
+
     const trimmed = requestText.trim();
     if (!trimmed) {
       setValidationError("Please paste a project request before analysing.");
@@ -84,8 +219,8 @@ export default function HomePage() {
       );
       return;
     }
-    if (isLoading) return;
 
+    analyzeInFlightRef.current = true;
     setValidationError(null);
     setApiError(null);
     setIsLoading(true);
@@ -118,6 +253,7 @@ export default function HomePage() {
       }
 
       setPreviousAnalysis(null);
+      setDraftNotice(null);
       syncWorkspaceFromAnalysis(payload.data);
       setAnalysisRunId((prev) => prev + 1);
       setWorkspaceVersion(0);
@@ -133,6 +269,7 @@ export default function HomePage() {
         "Network error while contacting the server. Please check your connection and try again."
       );
     } finally {
+      analyzeInFlightRef.current = false;
       setIsLoading(false);
     }
   }
@@ -153,6 +290,15 @@ export default function HomePage() {
   }
 
   const activeBrief = editedBrief ?? analysis?.brief;
+  const activeDeliverableTitles = checklistItems
+    ? checklistItems.map((item) => item.text)
+    : analysis
+    ? extractDeliverableTitles(analysis)
+    : [];
+  const hasSavedDraft =
+    requestText.trim().length > 0 ||
+    importedSources.length > 0 ||
+    analysis !== null;
 
   return (
     <div className="flex min-h-screen flex-col bg-[#111214]">
@@ -162,6 +308,49 @@ export default function HomePage() {
         <Hero onStartAnalysing={scrollToAnalyzer} />
 
         <div className="mx-auto max-w-6xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+          {draftNotice && (
+            <div
+              role="status"
+              className={`flex flex-col justify-between gap-3 rounded-2xl border p-4 sm:flex-row sm:items-center ${
+                draftNotice.kind === "corrupted"
+                  ? "border-amber-500/35 bg-amber-500/10 text-amber-100"
+                  : draftNotice.kind === "restored"
+                  ? "border-[#6545F5]/40 bg-[#6545F5]/10 text-zinc-100"
+                  : "border-emerald-500/30 bg-emerald-500/10 text-emerald-100"
+              }`}
+            >
+              <div className="flex items-start gap-2.5">
+                <RotateCcw
+                  className="mt-0.5 h-4 w-4 shrink-0 text-[#B8AAFF]"
+                  aria-hidden="true"
+                />
+                <p className="text-[13px] leading-relaxed">
+                  {draftNotice.message}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {draftNotice.kind === "restored" && (
+                  <button
+                    type="button"
+                    onClick={handleClearSavedDraft}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Clear saved draft</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setDraftNotice(null)}
+                  aria-label="Dismiss draft notice"
+                  className="rounded-lg p-1.5 text-zinc-400 transition-colors hover:bg-white/10 hover:text-white"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+          )}
+
           <RequestInput
             value={requestText}
             onChange={handleTextChange}
@@ -171,6 +360,16 @@ export default function HomePage() {
             isLoading={isLoading}
             validationError={validationError}
             textareaRef={textareaRef}
+            sources={importedSources}
+            onSourcesChange={setImportedSources}
+            onRemoveSource={(source) =>
+              setRequestText((current) => current.replace(source.block, ""))
+            }
+            onImportText={(text) =>
+              setRequestText((current) => `${current.trimEnd()}${text}`)
+            }
+            hasSavedDraft={hasSavedDraft}
+            onClearSavedDraft={handleClearSavedDraft}
           />
 
           {apiError && (
@@ -192,8 +391,9 @@ export default function HomePage() {
               </div>
               <button
                 type="button"
+                disabled={isLoading}
                 onClick={runAnalysis}
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-[13px] font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 sm:self-center"
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 self-start rounded-xl border border-rose-500/35 bg-rose-500/10 px-4 py-2 text-[13px] font-semibold text-rose-200 transition-colors hover:bg-rose-500/20 disabled:opacity-50 sm:self-center"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Retry</span>
@@ -217,7 +417,8 @@ export default function HomePage() {
               <ProjectBrief
                 key={`brief-${analysisRunId}-${workspaceVersion}`}
                 projectTitle={analysis.projectTitle}
-                initialBrief={analysis.brief}
+                initialBrief={activeBrief}
+                originalBrief={analysis.brief}
                 onBriefChange={setEditedBrief}
               />
 
@@ -225,15 +426,20 @@ export default function HomePage() {
                 <DeliverablesChecklist
                   key={`deliv-${analysisRunId}-${workspaceVersion}`}
                   initialDeliverables={analysis.deliverables}
+                  initialItems={checklistItems}
                   pendingDeliverables={analysis.pendingDeliverables}
-                  onDeliverablesChange={setEditedDeliverables}
+                  onItemsChange={setChecklistItems}
                 />
 
                 <ClientQuestions
                   key={`questions-${analysisRunId}-${workspaceVersion}`}
                   projectTitle={analysis.projectTitle}
                   outputLanguage={outputLanguage}
-                  initialQuestions={analysis.clientQuestions}
+                  initialQuestions={
+                    editedQuestions.length > 0
+                      ? editedQuestions
+                      : analysis.clientQuestions
+                  }
                   onQuestionsChange={setEditedQuestions}
                 />
               </div>
@@ -251,7 +457,7 @@ export default function HomePage() {
               <ScopeDriftChecker
                 projectTitle={analysis.projectTitle}
                 confirmedBrief={activeBrief}
-                confirmedDeliverables={editedDeliverables}
+                confirmedDeliverables={activeDeliverableTitles}
                 outputLanguage={outputLanguage}
               />
 
@@ -259,8 +465,21 @@ export default function HomePage() {
                 projectTitle={analysis.projectTitle}
                 summary={analysis.summary}
                 brief={activeBrief}
-                deliverables={editedDeliverables}
+                deliverables={activeDeliverableTitles}
                 pendingDeliverables={analysis.pendingDeliverables}
+                questions={editedQuestions}
+              />
+
+              <ProposalBuilder
+                key={`proposal-${analysisRunId}-${workspaceVersion}`}
+                analysis={analysis}
+              />
+
+              <ProjectHistory
+                analysis={analysis}
+                originalRequest={requestText}
+                brief={activeBrief}
+                deliverables={activeDeliverableTitles}
                 questions={editedQuestions}
               />
             </div>

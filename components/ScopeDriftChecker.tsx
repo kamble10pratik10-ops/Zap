@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   GitCompareArrows,
   Loader2,
@@ -129,11 +129,17 @@ export function ScopeDriftChecker({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ScopeCheckResult | null>(null);
+  const inFlightRef = useRef(false);
 
   async function handleCheck(e: React.FormEvent) {
     e.preventDefault();
+    if (inFlightRef.current) return;
+
     const trimmed = newMessage.trim();
-    if (!trimmed || isLoading) return;
+    if (!trimmed) {
+      setError("Please paste a new client message to check for scope changes.");
+      return;
+    }
     if (trimmed.length > MAX_REQUEST_LENGTH) {
       setError(
         `Message cannot exceed ${MAX_REQUEST_LENGTH.toLocaleString()} characters.`
@@ -141,6 +147,7 @@ export function ScopeDriftChecker({
       return;
     }
 
+    inFlightRef.current = true;
     setError(null);
     setIsLoading(true);
 
@@ -157,10 +164,16 @@ export function ScopeDriftChecker({
         }),
       });
 
-      const payload = (await response.json()) as ScopeCheckApiResponse;
-      if (!response.ok || !payload.success || !payload.data) {
+      let payload: ScopeCheckApiResponse | null = null;
+      try {
+        payload = (await response.json()) as ScopeCheckApiResponse;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok || !payload?.success || !payload.data) {
         setError(
-          payload.error || "Could not check for scope changes. Please retry."
+          payload?.error || "Could not check for scope changes. Please retry."
         );
         return;
       }
@@ -171,6 +184,7 @@ export function ScopeDriftChecker({
         "Network error while checking scope changes. Please try again."
       );
     } finally {
+      inFlightRef.current = false;
       setIsLoading(false);
     }
   }

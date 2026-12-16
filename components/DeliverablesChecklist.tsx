@@ -11,23 +11,29 @@ import { CopyButton } from "@/components/CopyButton";
 
 interface DeliverablesChecklistProps {
   initialDeliverables: DeliverableItem[];
+  initialItems?: EditableChecklistItem[] | null;
   pendingDeliverables: PendingDeliverable[];
   onDeliverablesChange?: (items: string[]) => void;
+  onItemsChange?: (items: EditableChecklistItem[]) => void;
 }
 
 export function DeliverablesChecklist({
   initialDeliverables,
+  initialItems,
   pendingDeliverables,
   onDeliverablesChange,
+  onItemsChange,
 }: DeliverablesChecklistProps) {
   const [items, setItems] = useState<EditableChecklistItem[]>(() =>
-    initialDeliverables.map((d, index) => ({
-      id: `deliv-${index + 1}`,
-      text: d.description ? `${d.title} — ${d.description}` : d.title,
-      checked: false,
-      source: d.sourceVerified ? d.source : undefined,
-      isCustom: false,
-    }))
+    initialItems && initialItems.length > 0
+      ? initialItems
+      : initialDeliverables.map((d, index) => ({
+          id: `deliv-${index + 1}`,
+          text: d.description ? `${d.title} — ${d.description}` : d.title,
+          checked: false,
+          source: d.sourceVerified ? d.source : undefined,
+          isCustom: false,
+        }))
   );
   const [newItemText, setNewItemText] = useState("");
 
@@ -37,6 +43,7 @@ export function DeliverablesChecklist({
     setItems((prev) => {
       const next = updater(prev);
       onDeliverablesChange?.(next.map((item) => item.text));
+      onItemsChange?.(next);
       return next;
     });
   }
